@@ -38,3 +38,14 @@ export function clampToWorkArea(rect, workAreas, margin = 24) {
   const p = workAreas[0];
   return { x: p.x + p.width - rect.width - margin, y: p.y + p.height - rect.height - margin };
 }
+
+// Clawd's speech bubble: centred over him, below him if there's no room above.
+// tailX is where the bubble's tail sits, measured from the bubble's left edge.
+export function bubblePlacement(clawd, bubble, workArea, tailInset = 18) {
+  const centre = clawd.x + clawd.width / 2;
+  const x = Math.round(clamp(centre - bubble.width / 2, workArea.x, workArea.x + workArea.width - bubble.width));
+  const below = clawd.y - bubble.height < workArea.y;
+  const y = below ? clawd.y + clawd.height : clawd.y - bubble.height;
+  const tailX = Math.round(clamp(centre - x, tailInset, bubble.width - tailInset));
+  return { x, y, below, tailX };
+}

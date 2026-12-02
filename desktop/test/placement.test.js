@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { panelPlacement, clampToWorkArea, clampSize } from '../src/core/placement.js';
+import { panelPlacement, clampToWorkArea, clampSize, bubblePlacement } from '../src/core/placement.js';
 
 const WA = { x: 0, y: 0, width: 1920, height: 1040 };
 const PANEL = { width: 340, height: 520 };
@@ -58,4 +58,30 @@ describe('clampSize', () => {
   it('keeps sizes in range', () => expect(clampSize(110)).toBe(110));
   it('rounds', () => expect(clampSize(110.6)).toBe(111));
   it('falls back to the default for junk', () => expect(clampSize(NaN)).toBe(104));
+});
+
+describe('bubblePlacement', () => {
+  const BUBBLE = { width: 260, height: 90 };
+
+  it('sits centred above Clawd with the tail pointing at him', () => {
+    const p = bubblePlacement({ x: 800, y: 900, width: 120, height: 90 }, BUBBLE, WA);
+    expect(p).toEqual({ x: 800 + 60 - 130, y: 900 - 90, below: false, tailX: 130 });
+  });
+
+  it('stays on screen at the right edge and moves the tail over Clawd', () => {
+    const p = bubblePlacement({ x: 1796, y: 900, width: 120, height: 90 }, BUBBLE, WA);
+    expect(p.x).toBe(1920 - 260);
+    expect(p.tailX).toBe(1796 + 60 - p.x);
+  });
+
+  it('keeps the tail off the rounded corner', () => {
+    const p = bubblePlacement({ x: 1900, y: 900, width: 20, height: 40 }, BUBBLE, WA);
+    expect(p.tailX).toBe(260 - 18);
+  });
+
+  it('drops below Clawd when he is at the top of the screen', () => {
+    const p = bubblePlacement({ x: 800, y: 30, width: 120, height: 90 }, BUBBLE, WA);
+    expect(p.below).toBe(true);
+    expect(p.y).toBe(30 + 90);
+  });
 });

@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld('clawd', {
   onSize: on('size'),
   onColor: on('color'),
   onPanel: on('panel'),
+  onBubble: on('bubble:show'),
+  onBubblePlace: on('bubble:place'),
   ready: () => ipcRenderer.send('renderer:ready'),
 
   add: title => ipcRenderer.invoke('tasks:add', title),
@@ -29,5 +31,7 @@ contextBridge.exposeInMainWorld('clawd', {
   clawdClick: () => ipcRenderer.send('clawd:click'),
   setColor: color => ipcRenderer.send('clawd:set-color', color),
   closePanel: () => ipcRenderer.send('panel:close'),
+  bubbleSize: height => ipcRenderer.send('bubble:size', height),
+  bubbleDismiss: () => ipcRenderer.send('bubble:dismiss'),
   quit: () => ipcRenderer.send('app:quit'),
 });
