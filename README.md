@@ -15,10 +15,15 @@ A pixel Clawd that floats on your Windows desktop. Tap him and a glass to-do lis
   - He hops when you tick something off and celebrates when everything is done.
   - He types while the list is open and has coffee in the morning.
   - He gets sleepy late at night, and shows a little raindrop when he's offline.
+  - When nothing else is going on, every few minutes he fidgets: a wave, a hop, a look around, a wink, a stretch, a hummed tune or a little heart.
 - **Resize him:** hold `Ctrl` and scroll over Clawd, or right-click the tray icon and pick **Size**. Sizes run from Small to Extra large; he stays anchored to his bottom-right corner.
 - **Works offline.** Changes are saved locally and sync when you're back online. If the laptop and phone edit the same task, the latest edit wins.
+- **Orca alerts:** when an agent in Orca finishes a task, Clawd waves and a speech bubble pops up over him with the workspace, the chat's title and the start of the agent's last reply.
+  - Click the bubble to dismiss it; otherwise it goes away after 8 seconds. Several finishes queue up one after another.
+  - Clawd reads Orca's state with `orca agent list --json` every 4 seconds. If Orca isn't installed or running, he checks again every 30 seconds and otherwise carries on as normal.
+  - Turn it off with **Orca alerts** in the tray menu.
 - **Turn him off** with the power button in the panel footer (or **Turn off** in the tray menu). Open **Floating Clawd** from the desktop icon to bring him back.
-- **Tray menu:** open the list, show or hide Clawd, size, Start with Windows, sign out, turn off.
+- **Tray menu:** open the list, show or hide Clawd, colour, size, Orca alerts, Start with Windows, sign out, turn off.
 
 The Android widget lives in a separate plan and is not built yet.
 

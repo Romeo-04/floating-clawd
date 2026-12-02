@@ -3,7 +3,7 @@ import { BrowserWindow, screen } from 'electron';
 import { fileURLToPath } from 'node:url';
 import { join, dirname } from 'node:path';
 import { spriteHeight, spriteRects } from '../core/sprite.js';
-import { clampToWorkArea, panelPlacement } from '../core/placement.js';
+import { clampToWorkArea, panelPlacement, bubblePlacement } from '../core/placement.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const preload = join(here, '..', 'preload', 'preload.cjs');
@@ -92,4 +92,27 @@ export function placePanel(panel, clawdWin) {
   const { x, y, side } = panelPlacement(c, PANEL_SIZE, area);
   panel.setBounds({ x, y, ...PANEL_SIZE });
   return side;
+}
+
+// Clawd's speech bubble. Not focusable, so it never steals focus from what you're doing.
+export const BUBBLE_WIDTH = 260;
+
+export function createBubbleWindow() {
+  const win = new BrowserWindow({
+    ...common, width: BUBBLE_WIDTH, height: 100, transparent: true, hasShadow: false, focusable: false,
+    backgroundColor: '#00000000', title: 'Clawd says',
+  });
+  win.setAlwaysOnTop(true, 'screen-saver');
+  win.setVisibleOnAllWorkspaces(true);
+  lockDown(win);
+  win.loadFile(page('bubble'));
+  return win;
+}
+
+export function placeBubble(bubble, clawdWin, height) {
+  const c = clawdWin.getBounds();
+  const area = screen.getDisplayMatching(c).workArea;
+  const { x, y, below, tailX } = bubblePlacement(c, { width: BUBBLE_WIDTH, height }, area);
+  bubble.setBounds({ x, y, width: BUBBLE_WIDTH, height });
+  return { below, tailX };
 }

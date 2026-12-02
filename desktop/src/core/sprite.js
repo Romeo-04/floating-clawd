@@ -4,7 +4,7 @@
 export const COLORS = {
   o: '#D97757', s: '#B85C3E', h: '#E58A68', e: '#1A1410', k: '#2A2420', K: '#3B332F',
   w: '#F5EFE6', W: 'rgba(245,239,230,.55)', m: '#F1E6D2', M: '#D9C3A5', c: '#4A2C1D',
-  y: '#F7C96B', Y: '#F29E6B', b: '#8EC5E8',
+  y: '#F7C96B', Y: '#F29E6B', b: '#8EC5E8', r: '#E5484D', n: '#6E9BD6',
 };
 
 // Body colours (o body, s shade, h highlight); everything else comes from COLORS.
@@ -27,7 +27,8 @@ export function clawdPixels(mood, { blink = false } = {}) {
   for (let x = 2; x < 14; x++) put(x, 7, 's');
   for (const x of [3, 5, 10, 12]) { put(x, 8, 'o'); put(x, 9, 's'); }
 
-  const leftUp = mood === 'celebrate', rightUp = mood === 'celebrate' || mood === 'wave';
+  const leftUp = mood === 'celebrate' || mood === 'stretch';
+  const rightUp = leftUp || mood === 'wave';
   if (leftUp) { for (const y of [1, 2, 3]) { put(0, y, 'o'); put(1, y, 'o'); } put(0, 0, 'o'); }
   else { put(0, 4, 'o'); put(1, 4, 'o'); put(0, 5, 's'); put(1, 5, 's'); }
   if (rightUp) { for (const y of [1, 2, 3]) { put(14, y, 'o'); put(15, y, 's'); } put(15, 0, 's'); }
@@ -41,6 +42,20 @@ export function clawdPixels(mood, { blink = false } = {}) {
   switch (mood) {
     case 'blink': line(3); break;
     case 'happy': case 'wave': caret(); break;
+    case 'look-up': if (blink) line(2); else vert(-1); break;
+    case 'wink': // left eye shut, right eye open
+      put(eyes[0] - 1, 3, 'e'); put(eyes[0], 3, 'e'); put(eyes[0] + 1, 3, 'e');
+      put(eyes[1], 2, 'e'); put(eyes[1], 3, 'e');
+      break;
+    case 'stretch': line(3); break; // both arms up, eyes shut
+    case 'music': // humming: notes on either side of his head
+      caret();
+      for (const [x, y] of [[15, -1], [16, -1], [16, -2], [16, -3], [17, -3], [-3, 0], [-2, 0], [-2, -1], [-2, -2], [-1, -2]]) put(x, y, 'n');
+      break;
+    case 'heart':
+      caret();
+      for (const [x, y] of [[6, -4], [7, -4], [9, -4], [10, -4], [6, -3], [7, -3], [8, -3], [9, -3], [10, -3], [7, -2], [8, -2], [9, -2], [8, -1]]) put(x, y, 'r');
+      break;
     case 'celebrate':
       caret();
       for (const [cx, cy, k] of [[-1, -2, 'y'], [17, -2, 'Y']]) {

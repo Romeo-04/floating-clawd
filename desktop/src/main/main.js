@@ -6,11 +6,13 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createSettings } from './settings.js';
 import { TaskSync } from './sync.js';
-import { pickMood } from '../core/mood.js';
+import { OrcaWatcher } from './orca.js';
+import { noticeFor } from '../core/orca.js';
+import { pickMood, FIDGETS } from '../core/mood.js';
 import { clampSize, SIZE_PRESETS, SIZE_DEFAULT } from '../core/placement.js';
 import { clawdIconPNG } from '../core/png.js';
 import { PALETTES } from '../core/sprite.js';
-import { createClawdWindow, createPanelWindow, placePanel, resizeClawdWindow, shapeClawdWindow, onScreenPosition, clawdWindowSize } from './windows.js';
+import { createClawdWindow, createPanelWindow, createBubbleWindow, placePanel, placeBubble, resizeClawdWindow, shapeClawdWindow, onScreenPosition, clawdWindowSize } from './windows.js';
 
 const appRoot = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const SHORTCUT = 'Control+Alt+Space';
@@ -18,7 +20,7 @@ const SHORTCUT = 'Control+Alt+Space';
 if (!app.requestSingleInstanceLock()) app.quit();
 app.setAppUserModelId('com.floatingclawd.desktop');
 
-let settings, sync, tray, clawdWin, panelWin;
+let settings, sync, tray, clawdWin, panelWin, bubbleWin, orca;
 let panelOpen = false;
 let lastState = { view: { open: [], done: [], total: 0, doneCount: 0 }, status: 'signed-out' };
 let justCompletedUntil = 0;
@@ -56,7 +58,7 @@ function makeClient({ supabaseUrl, supabaseAnonKey }) {
 }
 
 const send = (channel, value) => {
-  for (const w of [clawdWin, panelWin]) if (w && !w.isDestroyed()) w.webContents.send(channel, value);
+  for (const w of [clawdWin, panelWin, bubbleWin]) if (w && !w.isDestroyed()) w.webContents.send(channel, value);
 };
 
 function broadcastState(state) {
@@ -72,7 +74,7 @@ function updateMood() {
     open: view.open.length, done: view.doneCount, hour: new Date().getHours(), panelOpen,
     offline: status !== 'synced' && status !== 'syncing',
     idleMinutes: powerMonitor.getSystemIdleTime() / 60,
-    justCompleted: Date.now() < justCompletedUntil, fidget,
+    justCompleted: Date.now() < justCompletedUntil, fidget, notifying: !!bubble.notice,
   });
   send('mood', mood);
   reshapeClawd(mood);
@@ -126,6 +128,7 @@ function setClawdSize(px) {
   send('size', size);
   updateMood();
   if (panelOpen) placePanel(panelWin, clawdWin);
+  placeBubbleNow();
   refreshTray();
 }
 
@@ -139,6 +142,47 @@ function keepClawdOnScreen() {
   settings.set('clawdPos', pos);
 }
 
+// ---------- Orca: speech bubble when an agent finishes ----------
+const BUBBLE_MS = 8000;
+const bubble = { queue: [], notice: null, height: 0, timer: null };
+const orcaAlertsOn = () => settings.get('orcaAlerts') !== false;
+
+function queueNotice(notice) {
+  if (!clawdWin.isVisible()) return; // Clawd is hidden: don't pop a bubble out of nowhere
+  bubble.queue.push(notice);
+  if (!bubble.notice) nextNotice();
+}
+
+// Show the next queued notice, or hide the bubble when there are none left.
+function nextNotice() {
+  clearTimeout(bubble.timer);
+  bubble.notice = bubble.queue.shift() ?? null;
+  bubble.height = 0;
+  if (bubble.notice) {
+    bubbleWin.webContents.send('bubble:show', bubble.notice); // the renderer answers with bubble:size
+    bubble.timer = setTimeout(nextNotice, BUBBLE_MS);
+  } else {
+    bubbleWin.hide();
+  }
+  updateMood();
+}
+
+function clearNotices() {
+  bubble.queue.length = 0;
+  nextNotice();
+}
+
+function placeBubbleNow() {
+  if (!bubble.notice || !bubble.height) return;
+  bubbleWin.webContents.send('bubble:place', placeBubble(bubbleWin, clawdWin, bubble.height));
+}
+
+function setOrcaAlerts(on) {
+  settings.set('orcaAlerts', on);
+  if (on) orca.start(); else { orca.stop(); clearNotices(); }
+  refreshTray();
+}
+
 // ---------- tray ----------
 function refreshTray() {
   if (!tray) return;
@@ -149,7 +193,7 @@ function refreshTray() {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Open list', accelerator: SHORTCUT, click: () => setPanel(true) },
     { label: clawdWin.isVisible() ? 'Hide Clawd' : 'Show Clawd', click: () => {
-      if (clawdWin.isVisible()) { setPanel(false); clawdWin.hide(); } else clawdWin.showInactive();
+      if (clawdWin.isVisible()) { setPanel(false); clearNotices(); clawdWin.hide(); } else clawdWin.showInactive();
       refreshTray();
     } },
     { label: 'Colour', submenu: Object.keys(PALETTES).map(c => ({
@@ -158,6 +202,7 @@ function refreshTray() {
     { label: 'Size', submenu: Object.entries(SIZE_PRESETS).map(([label, px]) => ({
       label, type: 'radio', checked: size === px, click: () => setClawdSize(px),
     })) },
+    { label: 'Orca alerts', type: 'checkbox', checked: orcaAlertsOn(), click: item => setOrcaAlerts(item.checked) },
     { type: 'separator' },
     { label: 'Start with Windows', type: 'checkbox', checked: autostart, enabled: app.isPackaged,
       click: item => { app.setLoginItemSettings({ openAtLogin: item.checked }); settings.set('autostart', item.checked); } },
@@ -208,6 +253,13 @@ function wireIPC() {
   ipcMain.on('clawd:click', togglePanel);
   ipcMain.on('clawd:set-color', (_e, color) => { if (Object.hasOwn(PALETTES, color)) setClawdColor(color); });
   ipcMain.on('panel:close', () => setPanel(false));
+  ipcMain.on('bubble:size', (e, height) => {
+    if (!bubble.notice || e.sender !== bubbleWin.webContents) return;
+    bubble.height = Math.max(40, Math.min(240, Math.ceil(Number(height) || 0)));
+    placeBubbleNow();
+    bubbleWin.showInactive();
+  });
+  ipcMain.on('bubble:dismiss', nextNotice);
   ipcMain.on('app:quit', () => app.quit());
 
   ipcMain.on('clawd:drag-start', () => {
@@ -218,6 +270,7 @@ function wireIPC() {
       const p = screen.getCursorScreenPoint();
       moveClawd(origin.x + p.x - start.x, origin.y + p.y - start.y);
       if (panelOpen) placePanel(panelWin, clawdWin);
+      placeBubbleNow();
     }, 16);
   });
   ipcMain.on('clawd:drag-end', () => {
@@ -225,12 +278,12 @@ function wireIPC() {
     dragTimer = null;
     keepClawdOnScreen();
     if (panelOpen) placePanel(panelWin, clawdWin);
+    placeBubbleNow();
   });
 }
 
 // ---------- timers ----------
 // Every 1.5–4 min Clawd briefly does something random, so he doesn't sit frozen all day.
-const FIDGETS = ['happy', 'wave', 'look-left', 'look-right'];
 function scheduleFidget() {
   setTimeout(() => {
     fidget = FIDGETS[Math.floor(Math.random() * FIDGETS.length)];
@@ -246,7 +299,6 @@ function scheduleMidnight() {
   setTimeout(() => {
     if (sync) sync.emitState(); // view is rebuilt with the new "today"
     scheduleMidnight();
-  scheduleFidget();
   }, next - now);
 }
 
@@ -264,6 +316,11 @@ app.whenReady().then(async () => {
   panelWin.on('close', e => { if (!app.isQuitting) { e.preventDefault(); setPanel(false); } });
   panelWin.on('blur', () => { if (panelOpen) { blurClosedAt = Date.now(); setPanel(false); } });
 
+  bubbleWin = createBubbleWindow();
+  orca = new OrcaWatcher();
+  orca.on('finished', agent => queueNotice(noticeFor(agent)));
+  if (orcaAlertsOn()) orca.start();
+
   tray = new Tray(trayIcon());
   tray.on('click', togglePanel);
 
@@ -275,6 +332,7 @@ app.whenReady().then(async () => {
   powerMonitor.on('resume', () => sync?.wake());
   setInterval(updateMood, 60_000);
   scheduleMidnight();
+  scheduleFidget();
 
   const config = loadConfig();
   if (!config) {

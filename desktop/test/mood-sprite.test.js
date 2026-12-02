@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { pickMood } from '../src/core/mood.js';
+import { pickMood, FIDGETS } from '../src/core/mood.js';
 import { clawdPixels, isOpaque, spriteSVG, spriteRects, SPRITE_BOX, PALETTES } from '../src/core/sprite.js';
 
 const base = { open: 2, done: 1, hour: 14, panelOpen: false, offline: false, idleMinutes: 0, justCompleted: false };
@@ -7,7 +7,9 @@ const mood = over => pickMood({ ...base, ...over });
 
 describe('pickMood', () => {
   it('is idle by default', () => expect(mood({})).toBe('idle'));
-  it('offline beats everything', () =>
+  it('waves while his speech bubble is up, whatever else is going on', () =>
+    expect(mood({ notifying: true, offline: true, justCompleted: true, panelOpen: true })).toBe('wave'));
+  it('offline beats everything else', () =>
     expect(mood({ offline: true, justCompleted: true, open: 0, panelOpen: true })).toBe('offline'));
   it('is happy right after a tick', () => expect(mood({ justCompleted: true, panelOpen: true })).toBe('happy'));
   it('celebrates when everything is done', () => expect(mood({ open: 0, done: 4, panelOpen: true })).toBe('celebrate'));
@@ -113,4 +115,40 @@ describe('fidgets and colours', () => {
   });
   it('falls back to orange for an unknown colour', () =>
     expect(spriteSVG('idle', 104, { color: 'nope' })).toContain(PALETTES.orange.o));
+});
+
+describe('idle fidgets', () => {
+  const draw = m => [...clawdPixels(m)].sort().join(';');
+  const inBox = ([x, y]) => x >= SPRITE_BOX.minX && x < SPRITE_BOX.minX + SPRITE_BOX.w && y >= SPRITE_BOX.minY && y < SPRITE_BOX.minY + SPRITE_BOX.h;
+
+  it('has no duplicates', () => expect(new Set(FIDGETS).size).toBe(FIDGETS.length));
+
+  it.each(FIDGETS)('%s looks different from idle and stays inside the sprite box', m => {
+    expect(draw(m)).not.toBe(draw('idle'));
+    for (const key of clawdPixels(m).keys()) expect(inBox(key.split(',').map(Number))).toBe(true);
+  });
+
+  it('every fidget pose is distinct', () => expect(new Set(FIDGETS.map(draw)).size).toBe(FIDGETS.length));
+
+  it('stretch raises both arms', () => {
+    const px = clawdPixels('stretch');
+    expect(px.has('0,1')).toBe(true);
+    expect(px.has('14,1')).toBe(true);
+  });
+
+  it('wink shuts only the left eye', () => {
+    const px = clawdPixels('wink');
+    expect(px.get('4,2')).not.toBe('e');
+    expect(px.get('11,2')).toBe('e');
+  });
+
+  it('looks up and still blinks', () => {
+    expect(clawdPixels('look-up').get('4,1')).toBe('e');
+    expect(clawdPixels('look-up', { blink: true }).get('4,1')).not.toBe('e');
+  });
+
+  it('draws the heart in its own colour for both palettes', () => {
+    expect([...clawdPixels('heart').values()]).toContain('r');
+    for (const color of Object.keys(PALETTES)) expect(spriteSVG('heart', 104, { color })).toContain('#E5484D');
+  });
 });
