@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">Floating Clawd</string>
+    <string name="widget_description">Today\'s list. Tap a task to tick it.</string>
+    <color name="launcher_background">#3E2431</color>
+    <style name="App" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/launcher_background</item>
+    </style>
+    <style name="Popup" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@android:style/Animation.Dialog</item>
+    </style>
+</resources>

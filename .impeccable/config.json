@@ -1,0 +1,17 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "radial-halo",
+        "value": "*",
+        "files": [
+          "design/android-widget-mock.html"
+        ],
+        "createdAt": "2027-01-01T12:18:34.663Z",
+        "reason": "Agent triage: the gradient is the simulated phone wallpaper behind the widget, not part of the widget or app design"
+      }
+    ]
+  }
+}

@@ -15,7 +15,7 @@ function memorySettings() {
   };
 }
 
-function fakeClient({ session = { user: { email: 'me@example.com' } }, sessionError = null } = {}) {
+function fakeClient({ session = { user: { id: 'me@example.com', email: 'me@example.com' } }, sessionError = null } = {}) {
   let authCb = null;
   const client = {
     upserts: [], failUpserts: false, failSelect: false, remoteRows: [], holdUpsert: null, filters: [],
@@ -24,7 +24,7 @@ function fakeClient({ session = { user: { email: 'me@example.com' } }, sessionEr
       getSession: async () => ({ data: { session }, error: sessionError }),
       onAuthStateChange: cb => { authCb = cb; return { data: { subscription: { unsubscribe() {} } } }; },
       signInWithPassword: async ({ email, password }) => password === 'right'
-        ? { data: { session: { user: { email } } }, error: null }
+        ? { data: { session: { user: { id: email, email } } }, error: null }
         : { data: { session: null }, error: { message: 'Invalid login credentials' } },
       signOut: async opts => {
         client.signOutCalls.push(opts);
@@ -99,6 +99,28 @@ describe('TaskSync', () => {
     client.emitAuth('SIGNED_OUT', null);
     expect(last().status).toBe('signed-out');
     expect(last().view.open.map(t => t.title)).toEqual(['Keep me']);
+  });
+
+  it('never shows or sends one person\'s tasks to the next person who signs in', async () => {
+    const { sync, client, last } = await started();
+    client.failUpserts = true;
+    await sync.add('Private');
+    client.emitAuth('SIGNED_OUT', null); // the session ended by itself, not through the Sign out button
+    client.failUpserts = false;
+    await sync.signIn('someone@example.com', 'right');
+    expect(last().view.total).toBe(0);
+    expect(client.upserts).toHaveLength(0);
+  });
+
+  it('keeps unsent edits when the same person signs in again', async () => {
+    const { sync, client, last } = await started();
+    client.failUpserts = true;
+    await sync.add('Still mine');
+    client.emitAuth('SIGNED_OUT', null);
+    client.failUpserts = false;
+    await sync.signIn('me@example.com', 'right');
+    expect(last().view.open.map(t => t.title)).toEqual(['Still mine']);
+    expect(client.upserts.flat().map(t => t.title)).toEqual(['Still mine']);
   });
 
   it('starts signed-out without a session', async () => {
