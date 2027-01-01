@@ -73,7 +73,16 @@ export class TaskSync extends EventEmitter {
     }
   }
 
+  // The cache outlives a session that ends by itself, so check whose it is before showing or sending it.
+  claimCache() {
+    const id = this.session.user.id;
+    const owner = this.settings.get('cacheOwner');
+    if (owner && owner !== id) { this.state = emptyState(); this.persist(); }
+    if (owner !== id) this.settings.set('cacheOwner', id);
+  }
+
   async connect() {
+    this.claimCache();
     this.setStatus('syncing');
     this.subscribe();
     if (await this.refresh()) await this.flush();
