@@ -190,3 +190,21 @@ Last write wins per task, using `updated_at`. With one user this is rarely visib
 - Project layout (`desktop/`, `android/`, `supabase/`), libraries within the chosen stacks,
   installer format (electron-builder NSIS), APK signing for sideloading.
 - Error and empty-state copy.
+
+## Changes on 2027-01-01 (phone build)
+
+Decided by the owner:
+- **Reminder added.** It was a non-goal. One line, once a day at 6:00 PM, only when tasks are left. No list, no buttons.
+- **More than one person.** Friends first, through accounts the owner creates; anyone later. Each person has
+  their own list. Shared lists stay out.
+- **Widget layout:** Clawd stands on top of the card, with the add bar at the bottom (`design/android-widget-mock.html`).
+
+Builder's calls, the owner can override:
+- **No supabase-kt.** The phone needs five requests, so it sends them itself. They were compared with the ones
+  supabase-js sends.
+- **Session storage:** a file encrypted with a key that stays in the Android Keystore.
+- **The cached list belongs to one account.** On the laptop and the phone, someone else signing in starts with an
+  empty cache and never sends the last person's unsent edits.
+- **While the app is open** it asks for changes every 5 seconds instead of holding a Realtime connection.
+- **No blur on the phone.** The app uses the card colours as a solid ground.
+- **Instant widget updates** (Firebase) and public sign-up are later changes.

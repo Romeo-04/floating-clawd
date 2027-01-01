@@ -1,0 +1,6 @@
+<!-- Debug builds only: lets the emulator talk to the local test server on the laptop. -->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain>10.0.2.2</domain>
+    </domain-config>
+</network-security-config>
